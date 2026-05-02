@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Comptable — Stilr</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif;}
+body{background:#f9f9f9;color:#111;}
+.app{max-width:680px;margin:0 auto;padding:1.5rem 1rem;}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;}
+.header h1{font-size:18px;font-weight:600;}
+.status{font-size:12px;padding:4px 10px;border-radius:20px;font-weight:500;}
+.ok{background:#EAF3DE;color:#27500A;}
+.err{background:#FCEBEB;color:#791F1F;}
+.loading{background:#f1f1f1;color:#666;}
+.tabs{display:flex;border-bottom:1px solid #e5e5e5;margin-bottom:1.5rem;}
+.tab{padding:8px 16px;font-size:13px;cursor:pointer;border:none;background:none;color:#888;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.tab.active{color:#111;border-bottom:2px solid #111;font-weight:600;}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.5rem;}
+.metric{background:#f1f1f1;border-radius:8px;padding:1rem;}
+.metric-label{font-size:12px;color:#888;margin-bottom:6px;}
+.metric-value{font-size:22px;font-weight:600;}
+.green{color:#27500A;} .red{color:#A32D2D;}
+.card{background:#fff;border:1px solid #e5e5e5;border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;}
+.card-title{font-size:14px;font-weight:600;margin-bottom:1rem;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.form-group{display:flex;flex-direction:column;gap:4px;}
+.form-group label{font-size:12px;color:#888;}
+.form-group input,.form-group select{padding:8px 10px;font-size:13px;border:1px solid #ddd;border-radius:8px;background:#fff;}
+.btn{padding:8px 18px;border-radius:8px;font-size:13px;cursor:pointer;border:none;background:#111;color:#fff;font-weight:600;}
+.tx-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0f0f0;}
+.tx-item:last-child{border-bottom:none;}
+.tx-desc{font-size:13px;font-weight:500;}
+.tx-meta{font-size:11px;color:#888;margin-top:2px;}
+.tx-amount{font-size:14px;font-weight:600;}
+.credit{color:#27500A;} .debit{color:#A32D2D;}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;}
+.badge.recette{background:#EAF3DE;color:#27500A;}
+.badge.depense{background:#FCEBEB;color:#791F1F;}
+.chat-box{border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;margin-bottom:1rem;}
+.messages{padding:1rem;display:flex;flex-direction:column;gap:12px;min-height:180px;max-height:320px;overflow-y:auto;}
+.msg{padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.5;max-width:85%;}
+.msg.user{background:#111;color:#fff;align-self:flex-end;}
+.msg.ai{background:#f1f1f1;color:#111;align-self:flex-start;}
+.chat-input{display:flex;border-top:1px solid #e5e5e5;}
+.chat-input input{flex:1;padding:10px 14px;font-size:13px;border:none;outline:none;background:#fff;}
+.chat-input button{padding:8px 16px;border:none;border-left:1px solid #e5e5e5;background:#fff;cursor:pointer;font-size:13px;font-weight:600;}
+.empty{text-align:center;padding:2rem;color:#aaa;font-size:13px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Agent comptable — Stilr</h1>
+    <span class="status loading" id="status">Connexion...</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('dashboard')">Tableau de bord</button>
+    <button class="tab" onclick="switchTab('transactions')">Transactions</button>
+    <button class="tab" onclick="switchTab('chat')">Assistant IA</button>
+  </div>
+  <div id="tab-dashboard">
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Recettes du mois</div><div class="metric-value green" id="total-recettes">—</div></div>
+      <div class="metric"><div class="metric-label">Dépenses du mois</div><div class="metric-value red" id="total-depenses">—</div></div>
+      <div class="metric"><div class="metric-label">Solde net</div><div class="metric-value" id="solde-net">—</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Dernières transactions</div>
+      <div id="recent-tx"><div class="empty">Chargement...</div></div>
+    </div>
+  </div>
+  <div id="tab-transactions" style="display:none;">
+    <div class="card">
+      <div class="card-title">Ajouter une transaction</div>
+      <div class="form-row">
+        <div class="form-group"><label>Description</label><input type="text" id="tx-desc" placeholder="ex: Abonnement Canva"></div>
+        <div class="form-group"><label>Montant (€)</label><input type="number" id="tx-amount" placeholder="0.00" step="0.01"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Type</label>
+          <select id="tx-type"><option value="depense">Dépense</option><option value="recette">Recette</option></select>
+        </div>
+        <div class="form-group"><label>Catégorie</label>
+          <select id="tx-cat"><option>Marketing</option><option>Tech / Outils</option><option>Ventes</option><option>Salaires</option><option>Autre</option></select>
+        </div>
+      </div>
+      <button class="btn" onclick="addTransaction()">Ajouter</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Historique</div>
+      <div id="all-tx"><div class="empty">Aucune transaction</div></div>
+    </div>
+  </div>
+  <div id="tab-chat" style="display:none;">
+    <div class="chat-box">
+      <div class="messages" id="messages">
+        <div class="msg ai">Bonjour ! Je suis votre assistant comptable Stilr. Posez-moi une question sur vos finances.</div>
+      </div>
+      <div class="chat-input">
+        <input type="text" id="chat-input" placeholder="Ex: Quel est mon solde ce mois ?" onkeydown="if(event.key==='Enter')sendChat()">
+        <button onclick="sendChat()">Envoyer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCL90LmgnXbleAF8l1SVL6w-9MGzUui_fs",
+  authDomain: "loox-app-y2c44t.firebaseapp.com",
+  projectId: "loox-app-y2c44t",
+  storageBucket: "loox-app-y2c44t.firebasestorage.app",
+  messagingSenderId: "566621200502",
+  appId: "1:566621200502:web:a27127b4b94f1a16dd7f57"
+};
+
+let db, allTransactions = [];
+
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+  document.getElementById('status').textContent = 'Connecté';
+  document.getElementById('status').className = 'status ok';
+  loadTransactions();
+} catch(e) {
+  document.getElementById('status').textContent = 'Erreur';
+  document.getElementById('status').className = 'status err';
+}
+
+async function loadTransactions() {
+  const q = query(collection(db, 'transactions'), orderBy('createdAt', 'desc'));
+  const snap = await getDocs(q);
+  allTransactions = snap.docs.map(d => ({id: d.id, ...d.data()}));
+  renderDashboard();
+  renderAllTx();
+}
+
+function renderDashboard() {
+  const now = new Date();
+  const m = now.getMonth(), y = now.getFullYear();
+  const thisMonth = allTransactions.filter(t => {
+    if (!t.createdAt) return false;
+    const d = t.createdAt.toDate();
+    return d.getMonth()===m && d.getFullYear()===y;
+  });
+  const rec = thisMonth.filter(t=>t.type==='recette').reduce((s,t)=>s+Number(t.amount),0);
+  const dep = thisMonth.filter(t=>t.type==='depense').reduce((s,t)=>s+Number(t.amount),0);
+  const solde = rec - dep;
+  document.getElementById('total-recettes').textContent = '+'+rec.toFixed(2)+' €';
+  document.getElementById('total-depenses').textContent = '-'+dep.toFixed(2)+' €';
+  const el = document.getElementById('solde-net');
+  el.textContent = (solde>=0?'+':'')+solde.toFixed(2)+' €';
+  el.className = 'metric-value '+(solde>=0?'green':'red');
+  const recent = allTransactions.slice(0,5);
+  document.getElementById('recent-tx').innerHTML = recent.length ? recent.map(txHTML).join('') : '<div class="empty">Aucune transaction</div>';
+}
+
+function renderAllTx() {
+  document.getElementById('all-tx').innerHTML = allTransactions.length ? allTransactions.map(txHTML).join('') : '<div class="empty">Aucune transaction</div>';
+}
+
+function txHTML(t) {
+  const sign = t.type==='recette'?'+':'-';
+  const cls = t.type==='recette'?'credit':'debit';
+  const date = t.createdAt ? t.createdAt.toDate().toLocaleDateString('fr-FR') : '—';
+  return `<div class="tx-item"><div><div class="tx-desc">${t.description}</div><div class="tx-meta">${date} · <span class="badge ${t.type}">${t.type}</span> · ${t.category}</div></div><span class="tx-amount ${cls}">${sign}${Number(t.amount).toFixed(2)} €</span></div>`;
+}
+
+window.addTransaction = async function() {
+  const desc = document.getElementById('tx-desc').value.trim();
+  const amount = parseFloat(document.getElementById('tx-amount').value);
+  const type = document.getElementById('tx-type').value;
+  const category = document.getElementById('tx-cat').value;
+  if (!desc || isNaN(amount) || amount<=0) return alert('Remplis tous les champs.');
+  await addDoc(collection(db,'transactions'),{description:desc,amount,type,category,createdAt:serverTimestamp()});
+  document.getElementById('tx-desc').value='';
+  document.getElementById('tx-amount').value='';
+  await loadTransactions();
+};
+
+window.sendChat = async function() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value='';
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML += `<div class="msg user">${msg}</div><div class="msg ai" id="ai-typing">...</div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+  const rec = allTransactions.filter(t=>t.type==='recette').reduce((s,t)=>s+Number(t.amount),0);
+  const dep = allTransactions.filter(t=>t.type==='depense').reduce((s,t)=>s+Number(t.amount),0);
+  const ctx = `Tu es l'assistant comptable de Stilr. Données: ${allTransactions.length} transactions, recettes ${rec.toFixed(2)}€, dépenses ${dep.toFixed(2)}€, solde ${(rec-dep).toFixed(2)}€. Détail: ${JSON.stringify(allTransactions.slice(0,10).map(t=>({desc:t.description,amount:t.amount,type:t.type,cat:t.category})))}. Réponds en français, de façon concise.`;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:ctx,messages:[{role:'user',content:msg}]})});
+    const data = await res.json();
+    document.getElementById('ai-typing').textContent = data.content?.[0]?.text || 'Pas de réponse.';
+  } catch(e) {
+    document.getElementById('ai-typing').textContent = 'Erreur connexion IA.';
+  }
+  msgs.scrollTop = msgs.scrollHeight;
+};
+
+window.switchTab = function(tab) {
+  ['dashboard','transactions','chat'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display=t===tab?'block':'none';
+  });
+  document.querySelectorAll('.tab').forEach((el,i)=>{
+    el.classList.toggle('active',['dashboard','transactions','chat'][i]===tab);
+  });
+};
+</script>
+</body>
+</html>
